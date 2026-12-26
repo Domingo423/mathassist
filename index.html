@@ -14,10 +14,11 @@
 <!--
   Math Flash Cards, web version. Everything is in this one file.
   It loads nothing from other sites. The only thing it stores on the device is the
-  family's email key, never names or results.
-  Results leave the device when someone taps "Send results". Once a parent has put in their
-  key on the "Parent setup" screen, or opened the page from their family's link, results are
-  also emailed automatically at the end of each game, to that family only.
+  family's email address and its confirmation, never names or results.
+  Results leave the device when someone taps "Send results". Once a parent has typed their
+  email address on the "Parent setup" screen, results are also emailed automatically at the
+  end of each game, to that address only. The emails are sent by the Google script whose
+  address is in SENDER below (its code is in email-sender.txt).
 -->
 <style>
 :root{color-scheme:light;--bg:#CDEBFF;--ink:#1F2D3D;--soft:#7A8CA3;--good:#2EC27E;--oops:#FF9F1C}
@@ -65,22 +66,20 @@ label,.cap{display:block;font-size:clamp(15px,2.4vh,20px);margin-bottom:5px}
 
 /* parent setup */
 #family{max-width:640px;margin:auto;display:grid;gap:16px;font-weight:600;font-size:17px;line-height:1.4}
-#family ol{padding:0;list-style:none;display:grid;gap:12px;counter-reset:n}
-#family li{background:#fff;border-radius:20px;padding:16px;counter-increment:n}
-#family li::before{content:counter(n) ". ";font-weight:900}
+#family .box{background:#fff;border-radius:20px;padding:16px}
+.box p+p{margin-top:10px}
 #active{display:flex;align-items:center;gap:12px;background:#E3F9EE;border-radius:20px;padding:16px}
 #active p{flex:1}
 #active button{padding:0 18px}
 #family b{font-weight:900}
-#family a{color:#1D5FBF}
 #family label{display:inline;font-size:inherit}
-#host{overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
-#key{width:100%;height:50px;margin:10px 0;border:2px solid var(--soft);border-radius:14px;padding:0 12px;font-size:16px;-webkit-user-select:text;user-select:text}
+#email,#code{width:100%;height:50px;margin:10px 0;border:2px solid var(--soft);border-radius:14px;padding:0 12px;font-size:16px;-webkit-user-select:text;user-select:text}
+#code{font-size:22px;letter-spacing:.15em}
+#codebox{margin-top:14px}
 #family button{height:52px;font-size:18px;border-radius:16px}
-#check,#sharelink{width:100%}
-#keysays:not(:empty),#linksays:not(:empty){margin-top:10px}
-#link{margin:10px 0;padding:10px 12px;border-radius:12px;background:#EEF6FF;font-size:15px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
-#step3>p:last-child{margin-top:10px}
+#save,#confirm{width:100%}
+#to,#emailsays{overflow-wrap:anywhere}
+#emailsays:not(:empty),#codesays:not(:empty){margin-top:10px}
 .small{font-size:15px;color:#3F5064}
 
 /* game */
@@ -143,21 +142,25 @@ label,.cap{display:block;font-size:clamp(15px,2.4vh,20px);margin-bottom:5px}
 
   <section id="family" hidden>
     <h1>Parent setup</h1>
-    <p>Get your child's results by email after every game. You do this once, and only you get the emails.</p>
-    <div id="active" hidden><p><b>Automatic email is on ✓</b><br>This device remembers your key until you change it.</p><button id="off" class="soft">Turn off</button></div>
-    <ol>
-      <li><b>Get a free key.</b> Sign up at <a href="https://web3forms.com/#start" target="_blank" rel="noopener">web3forms.com</a> with the email address that should get the results. If it asks you to create a form, give it any name. If it asks for a website, enter <span id="host"></span>. Then copy the <b>access key</b>.</li>
-      <li><label for="key"><b>Paste the key here.</b> We'll send a test email to check it.</label>
-        <input id="key" placeholder="Access key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
-        <button id="check">Check my key</button>
-        <p id="keysays" role="status"></p></li>
-      <li id="step3" hidden><b>This device is ready.</b> To play on another phone or tablet, send it this link and open it there.
-        <p id="link"></p>
-        <button id="sharelink">Send link</button>
-        <p id="linksays" role="status"></p>
-        <p>For an icon, open the page in the web browser, then use Share and <b>Add to Home Screen</b>.</p></li>
-    </ol>
-    <p class="small">Web3Forms is an outside company that delivers the emails. It can keep the results for up to three years unless you choose a shorter time in your account. Use a first name or nickname for your child.</p>
+    <p>Get your child's results by email after every game. You do this once, and they go only to you.</p>
+    <div id="active" hidden><p><b>Automatic email is on ✓</b><br><span id="to"></span></p><button id="off" class="soft">Turn off</button></div>
+    <div class="box">
+      <label for="email"><b>Your email address</b></label>
+      <input id="email" type="email" placeholder="you@example.com" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+      <button id="save">Save</button>
+      <p id="emailsays" role="status"></p>
+      <div id="codebox" hidden>
+        <label for="code"><b>Code from the email</b></label>
+        <input id="code" inputmode="numeric" placeholder="6 digits" maxlength="12" autocomplete="one-time-code" enterkeyhint="done">
+        <button id="confirm">Confirm</button>
+        <p id="codesays" role="status"></p>
+      </div>
+    </div>
+    <div class="box">
+      <p><b>How it works:</b> we email you a 6-digit code. Type it here once, and this device remembers your address.</p>
+      <p><b>Another phone or tablet?</b> Do the same there.</p>
+    </div>
+    <p class="small">The emails are sent through a Google account run by the person who gave you this page. That person can see them. Use a first name or nickname for your child.</p>
     <button id="back" class="soft">Back to flash cards</button>
   </section>
 
@@ -184,32 +187,44 @@ label,.cap{display:block;font-size:clamp(15px,2.4vh,20px);margin-bottom:5px}
 
 <script>
 // SETTINGS ---------------------------------------------------------------
-// Each family has its own Web3Forms access key, which decides whose inbox the results go to.
-// It is meant to be public and is not a password. It gets here in one of two ways:
-//   - typed on the Parent setup screen, or
-//   - from the family's link, which ends in ?family=KEY.
-// Either way the device remembers it until someone changes or removes it.
+// Where this family's results go: an email address that a parent typed on the Parent setup screen
+// and confirmed with a code. "pass" is the script's proof that it was confirmed.
+// The device remembers both until someone changes them or turns email off. The address of the page
+// carries them too (after a #, which browsers don't send to the website), so that a Home Screen
+// icon made from the page starts with them. Earlier versions of this page used a Web3Forms key
+// in ?family=KEY instead of an email address, and those links and devices still work.
 const findKey = text => (text.match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f])/i) || [''])[0].toLowerCase();
+const findEmail = text => (text.trim().match(/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>.]{2,}$/) || [''])[0];
 const plainAddress = location.href.split(/[?#]/)[0];
-const familyText = new URLSearchParams(location.search).get('family');
+const afterHash = new URLSearchParams(location.hash.slice(1));
+const familyText = afterHash.get('family') ?? new URLSearchParams(location.search).get('family');
 const STORE = 'mathflashcards.family';
-let saved = {key: '', from: ''};                  // from: the link this device was last set up by
+let saved = {key: '', pass: '', old: []};         // key: the email address (or old key); old: ones a parent has replaced or turned off
 try { saved = {...saved, ...JSON.parse(localStorage.getItem(STORE))}; } catch (e) { /* nothing saved */ }
-saved.key = findKey(saved.key);                   // drops an email address left by a version that asked for one
+if (saved.key.includes('@') && !saved.pass) saved.key = '';  // never confirmed
 
-function saveKey(key, from = saved.from) {
-  saved = {key, from};
+function saveKey(key, pass = '', old = saved.old) {
+  saved = {key, pass, old};
   try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) { /* storage is off: the address still has it */ }
-  // Keep the key in the address too, so a Home Screen icon made from this page carries it.
-  try { history.replaceState(null, '', key ? plainAddress + '?family=' + key : plainAddress); } catch (e) { /* opened as a file */ }
+  const end = !key ? '' : pass ? '#' + new URLSearchParams({family: key, pass}) : '?family=' + key;
+  try { history.replaceState(null, '', plainAddress + end); } catch (e) { /* opened as a file */ }
 }
 
-// A link this device hasn't seen sets the key. An icon made from an older link must not undo a later change.
-{
-  const linkKey = findKey(familyText || '');
-  if (linkKey && linkKey !== saved.key && linkKey !== saved.from) saveKey(linkKey, linkKey);
-  else if (saved.key || linkKey) saveKey(saved.key);
+// A parent's own change: whatever was saved before is marked as old, so that an icon or link still carrying it can't undo the change.
+function changeKey(key, pass) {
+  saveKey(key, pass, [...saved.old, saved.key].filter(k => k && k !== key));
 }
+
+// Opening a family's link sets this device up.
+{
+  const linkPass = afterHash.get('pass') || '';
+  const linkKey = linkPass ? findEmail(familyText || '') : findKey(familyText || '');
+  if (linkKey && linkKey !== saved.key && !saved.old.includes(linkKey)) saveKey(linkKey, linkPass);
+  else if (saved.key || linkKey) saveKey(saved.key, saved.pass);
+}
+// The address of the Google script that sends the emails. It ends in /exec and isn't a secret:
+// the script only sends results to addresses that a parent has confirmed.
+const SENDER = 'https://script.google.com/macros/s/AKfycbzhDyEUrfLWwrSABn1GaP1MKK_-INSNA3n5jYIBHJDSoOoRU_zMZkgiXim0s8mk3ZJSyA/exec';
 const TRIAL = false;                             // true only in the private Claude preview, where email links can't open
 const TOP = 14;                                   // highest number allowed
 const TIMERS = [['No timer', 0, 'Off'], ['5 seconds', 5, '5 sec'], ['10 seconds', 10, '10 sec'], ['20 seconds', 20, '20 sec']];
@@ -474,21 +489,32 @@ function showResults() {
   sending = autoSend();
 }
 
-// Sends one email through Web3Forms. Gives back 'sent', 'refused' (it said no) or 'offline' (no answer).
-async function email(key, subject, message) {
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+// Asks the Google script for something. Gives back its answer, such as {said: 'sent'}.
+// 'offline' means this device has no internet. 'unsure' means no answer came back, so an email
+// may or may not have gone out.
+async function ask(question) {
+  return post(SENDER, {'Content-Type': 'text/plain;charset=utf-8'}, question);   // text/plain is what Google scripts accept from web pages
+}
+
+async function post(address, headers, data) {
+  if (navigator.onLine === false) return {said: 'offline'};
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 30000);
   try {
-    const reply = await fetch('https://api.web3forms.com/submit', {
-      method: 'POST', keepalive: true, signal: stop.signal,
-      headers: {'Content-Type': 'application/json', Accept: 'application/json'},
-      body: JSON.stringify({access_key: key, subject, message}),
-    });
-    return reply.ok && (await reply.json()).success === true ? 'sent' : 'refused';
+    const reply = await fetch(address, {method: 'POST', signal: stop.signal, headers, body: JSON.stringify(data)});
+    return await reply.json();
   } catch (e) {
-    return 'offline';
+    return {said: 'unsure'};
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Emails this game's results. Old Web3Forms keys still go through Web3Forms.
+async function emailResults() {
+  if (saved.pass) return (await ask({want: 'results', to: saved.key, pass: saved.pass, subject, text: report})).said;
+  const reply = await post('https://api.web3forms.com/submit', {'Content-Type': 'application/json', Accept: 'application/json'},
+    {access_key: saved.key, subject, message: report});
+  return reply.said || (reply.success === true ? 'sent' : 'refused');
 }
 
 // Emails the results by itself. Gives back true if they went (or if automatic email is off).
@@ -497,9 +523,13 @@ async function autoSend() {
   $('send').textContent = 'Send results';
   if (!saved.key || TRIAL) return true;
   $('status').textContent = 'Emailing results…';
-  const ok = await email(saved.key, subject, report) === 'sent';
-  $('status').textContent = ok ? 'Results emailed ✓' : "The results didn't email. Tap Send results to send them yourself.";
-  if (ok) $('send').textContent = 'Share a copy';
+  const got = await emailResults();
+  const ok = got === 'sent' || got === 'unsure';
+  $('status').textContent = got === 'sent' ? 'Results emailed ✓'
+    : got === 'unsure' ? "Results sent, but we couldn't check that they arrived. Parents: if no email comes, tap Send results."
+    : got === 'not-confirmed' ? "The results didn't email. Tap Send results. Parents: please set up email again in Parent setup."
+    : "The results didn't email. Tap Send results to send them yourself.";
+  if (got === 'sent') $('send').textContent = 'Share a copy';
   return ok;
 }
 
@@ -539,56 +569,66 @@ $('again').onclick = () => leave(false);
 $('done').onclick = () => leave(true);            // ready for the next child
 
 // parent setup
-let link = '';
-$('host').textContent = location.hostname || 'the address of this page';
-$('parents').hidden = TRIAL;
-function showKey() {                              // draws everything that depends on the saved key
-  const on = !!saved.key;
-  link = plainAddress + '?family=' + saved.key;
-  $('active').hidden = $('step3').hidden = !on;
-  $('key').value = saved.key;
-  $('link').textContent = link;
-  $('keysays').textContent = $('linksays').textContent = '';
+$('parents').hidden = TRIAL || !SENDER;
+function showKey() {                              // draws everything that depends on the saved address
+  const on = !!saved.key, direct = saved.key.includes('@');
+  $('active').hidden = !on;
+  $('to').textContent = direct ? `Results go to ${saved.key}` : 'Results go to the email address you used for your key. To change it, type an address below.';
+  $('email').value = direct ? saved.key : '';
+  $('emailsays').textContent = $('codesays').textContent = $('code').value = '';
+  $('codebox').hidden = true;
   $('notice').hidden = TRIAL || (!on && familyText === null);
   $('notice').textContent = on ? 'First name or nickname only. Your results are emailed when you finish.'
     : "Results won't be emailed from this device. A parent can turn that on in Parent setup.";
 }
 $('parents').onclick = () => { showKey(); show('family'); };
-$('off').onclick = () => { saveKey(''); showKey(); $('keysays').textContent = 'Automatic email is off on this device.'; };
+$('off').onclick = () => { changeKey(''); showKey(); $('emailsays').textContent = 'Automatic email is off on this device.'; };
 $('back').onclick = () => show('setup');
-$('key').onkeydown = e => { if (e.key === 'Enter') { $('key').blur(); $('check').click(); } };
-$('key').oninput = () => { $('step3').hidden = true; $('keysays').textContent = ''; };
-$('check').onclick = async () => {
-  const key = findKey($('key').value);
-  $('step3').hidden = true;
-  if (!key) {
-    $('keysays').textContent = "That doesn't look like a whole key. It has 36 letters, numbers and dashes. Please copy it again.";
-    return;
-  }
-  $('check').disabled = $('key').disabled = true;
-  $('keysays').textContent = 'Checking…';
-  const got = await email(key, 'Math Flash Cards: test email', 'This is a test. Your child\'s flash card results will come to this address.');
-  $('check').disabled = $('key').disabled = false;
-  if (got !== 'sent') {
-    $('keysays').textContent = got === 'refused' ? "Web3Forms didn't accept that key. Please copy it again." : "Couldn't reach Web3Forms. Check your internet and try again.";
-    return;
-  }
-  saveKey(key);
-  showKey();
-  $('keysays').textContent = 'Test email sent ✓ Look for it in your inbox, and in spam.';
+$('email').onkeydown = e => { if (e.key === 'Enter') { $('email').blur(); $('save').click(); } };
+$('email').oninput = () => { $('emailsays').textContent = ''; $('codebox').hidden = true; };
+$('code').onkeydown = e => { if (e.key === 'Enter') { $('code').blur(); $('confirm').click(); } };
+
+const PROBLEMS = {
+  offline: "This device isn't connected to the internet. Connect it and try again.",
+  unsure: "We didn't get an answer. Please wait a minute and try again.",
+  full: "Today's limit for emails has been reached. Please try again tomorrow.",
+  'too-many': 'Too many tries. Please wait an hour and try again.',
+  'bad-address': 'Please type one full email address, like you@example.com.',
+  'wrong-code': "That code isn't right. Please check the newest email and try again.",
+  'code-expired': 'That code has run out. Tap Save to get a new one.',
 };
-$('sharelink').onclick = async () => {
-  if (navigator.share && matchMedia('(pointer:coarse)').matches) {
-    try { await navigator.share({title: 'Math Flash Cards', url: link}); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
-  }
-  try {
-    await navigator.clipboard.writeText(link);
-    $('linksays').textContent = 'Link copied. Paste it into a message.';
-  } catch (e) {
-    getSelection().selectAllChildren($('link'));
-    $('linksays').textContent = 'The link is selected. Copy it, then paste it into a message.';
-  }
+const problem = said => PROBLEMS[said] || 'Something went wrong. Please try again later.';
+let asked = '';                                   // the address the code was sent to
+
+async function busy(says, work) {         // greys out the form while waiting
+  const parts = [$('email'), $('save'), $('code'), $('confirm')];
+  parts.forEach(x => { x.disabled = true; });
+  $(says).textContent = 'One moment…';
+  try { return await work(); } finally { parts.forEach(x => { x.disabled = false; }); }
+}
+
+$('save').onclick = async () => {
+  const to = findEmail($('email').value);
+  $('codebox').hidden = true;
+  if (!to) { $('emailsays').textContent = problem('bad-address'); return; }
+  if (saved.pass && to.toLowerCase() === saved.key.toLowerCase()) { $('emailsays').textContent = 'Already saved ✓'; return; }
+  const {said} = await busy('emailsays', () => ask({want: 'code', to}));
+  if (said !== 'code-sent' && said !== 'unsure') { $('emailsays').textContent = problem(said); return; }
+  asked = to;
+  $('emailsays').textContent = said === 'code-sent' ? `We emailed a code to ${to}. If you don't see it, look in spam.`
+    : `We couldn't check that the code was sent. If an email comes to ${to}, type the code below. If not, tap Save again.`;
+  $('codesays').textContent = $('code').value = '';
+  $('codebox').hidden = false;
+  $('code').focus();
+};
+$('confirm').onclick = async () => {
+  const code = $('code').value.replace(/\D/g, '');
+  if (code.length !== 6) { $('codesays').textContent = 'The code has 6 digits.'; return; }
+  const answer = await busy('codesays', () => ask({want: 'confirm', to: asked, code}));
+  if (answer.said !== 'confirmed' || !answer.pass) { $('codesays').textContent = problem(answer.said); return; }
+  changeKey(asked, answer.pass);
+  showKey();
+  $('emailsays').textContent = 'Saved ✓ Results will be emailed after every game.';
 };
 
 showKey();
