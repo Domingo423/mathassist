@@ -14,8 +14,9 @@
 <!--
   Math Flash Cards, web version. Everything is in this one file.
   It loads nothing from other sites and stores nothing on the device.
-  Results leave the device when someone taps "Send results". If EMAIL_KEY below is
-  filled in, they are also emailed automatically at the end of each game.
+  Results leave the device when someone taps "Send results". When the page is opened from
+  a family's personal link (made on the "Parent setup" screen), they are also emailed
+  automatically at the end of each game, to that family only.
 -->
 <style>
 :root{color-scheme:light;--bg:#CDEBFF;--ink:#1F2D3D;--soft:#7A8CA3;--good:#2EC27E;--oops:#FF9F1C}
@@ -58,6 +59,25 @@ label,.cap{display:block;font-size:clamp(15px,2.4vh,20px);margin-bottom:5px}
   .pick .cap{text-align:left;margin:0}
   .row{height:clamp(46px,6.3vh,60px)}
 }
+
+.plain{align-self:center;min-height:44px;padding:0 16px;background:none;color:#2B4C7E;font-weight:700;font-size:16px;text-decoration:underline}
+
+/* parent setup */
+#family{max-width:640px;margin:auto;display:grid;gap:16px;font-weight:600;font-size:17px;line-height:1.4}
+#family ol{padding:0;list-style:none;display:grid;gap:12px;counter-reset:n}
+#family li{background:#fff;border-radius:20px;padding:16px;counter-increment:n}
+#family li::before{content:counter(n) ". ";font-weight:900}
+#family b{font-weight:900}
+#family a{color:#1D5FBF}
+#family label{display:inline;font-size:inherit}
+#host{overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#key{width:100%;height:50px;margin:10px 0;border:2px solid var(--soft);border-radius:14px;padding:0 12px;font-size:16px;-webkit-user-select:text;user-select:text}
+#family button{height:52px;font-size:18px;border-radius:16px}
+#check{width:100%}
+#keysays:not(:empty),#linksays:not(:empty){margin-top:10px}
+#link{margin:10px 0;padding:10px 12px;border-radius:12px;background:#EEF6FF;font-size:15px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#step3>p:last-child{margin-top:10px}
+.small{font-size:15px;color:#3F5064}
 
 /* game */
 #game{height:100%;min-height:290px;display:flex;flex-direction:column;gap:12px}
@@ -113,7 +133,27 @@ label,.cap{display:block;font-size:clamp(15px,2.4vh,20px);margin-bottom:5px}
     <div id="pickers"></div>
     <div><div class="cap" id="timercap">Timer for each card</div><div id="timer" role="radiogroup" aria-labelledby="timercap"></div></div>
     <p id="count" aria-live="polite"></p>
+    <button id="parents" class="plain">Parent setup</button>
     <button id="go">Let's go!&nbsp; ▶&#xFE0E;</button>
+  </section>
+
+  <section id="family" hidden>
+    <h1>Parent setup</h1>
+    <p>Get your child's results by email after every game. You do this once, and only you get the emails.</p>
+    <ol>
+      <li><b>Get a free key.</b> Sign up at <a href="https://web3forms.com/#start" target="_blank" rel="noopener">web3forms.com</a> with the email address that should get the results. If it asks you to create a form, give it any name. If it asks for a website, enter <span id="host"></span>. Then copy the <b>access key</b>.</li>
+      <li><label for="key"><b>Paste the key here.</b> We'll send a test email to check it.</label>
+        <input id="key" placeholder="Access key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <button id="check">Check my key</button>
+        <p id="keysays" role="status"></p></li>
+      <li id="step3" hidden><b>Send this link to your child's phone or tablet.</b>
+        <p id="link"></p>
+        <div class="two"><button id="sharelink">Send link</button><button id="openlink">Open it here</button></div>
+        <p id="linksays" role="status"></p>
+        <p>Open it there in the web browser, then use Share and <b>Add to Home Screen</b>. Always play from that icon or link, or the results won't be emailed.</p></li>
+    </ol>
+    <p class="small">Web3Forms is an outside company that delivers the emails. It can keep the results for up to three years unless you choose a shorter time in your account. Use a first name or nickname for your child.</p>
+    <button id="back" class="soft">Back to flash cards</button>
   </section>
 
   <section id="game" hidden>
@@ -139,9 +179,11 @@ label,.cap{display:block;font-size:clamp(15px,2.4vh,20px);margin-bottom:5px}
 
 <script>
 // SETTINGS ---------------------------------------------------------------
-// Web3Forms access key: emails each game's results to the address the key was made for.
-// It is meant to be public and is not a password. Leave it empty to turn automatic email off.
-const EMAIL_KEY = '42defbd5-7fae-46bb-a9b0-ab8d0b7c8478';
+// A family's personal link ends in ?family=KEY, where KEY is that family's own Web3Forms access key.
+// The key decides whose inbox the results go to. It is meant to be public and is not a password.
+const findKey = text => (text.match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f])/i) || [''])[0].toLowerCase();
+const familyText = new URLSearchParams(location.search).get('family');
+const EMAIL_KEY = findKey(familyText || '');
 const TRIAL = false;                             // true only in the private Claude preview, where email links can't open
 const TOP = 14;                                   // highest number allowed
 const TIMERS = [['No timer', 0, 'Off'], ['5 seconds', 5, '5 sec'], ['10 seconds', 10, '10 sec'], ['20 seconds', 20, '20 sec']];
@@ -237,7 +279,7 @@ const tada = () => play([523, 0, .2], [659, .12, .2], [784, .24, .2], [1047, .36
 
 // SCREENS ------------------------------------------------------------------
 function show(id) {
-  for (const x of ['setup', 'game', 'results']) $(x).hidden = x !== id;
+  for (const x of ['setup', 'family', 'game', 'results']) $(x).hidden = x !== id;
   document.querySelector('main').scrollTop = 0;
 }
 
@@ -406,23 +448,30 @@ function showResults() {
   sending = autoSend();
 }
 
+// Sends one email through Web3Forms. Gives back 'sent', 'refused' (it said no) or 'offline' (no answer).
+async function email(key, subject, message) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+  try {
+    const reply = await fetch('https://api.web3forms.com/submit', {
+      method: 'POST', keepalive: true, signal: stop.signal,
+      headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+      body: JSON.stringify({access_key: key, subject, message}),
+    });
+    return reply.ok && (await reply.json()).success === true ? 'sent' : 'refused';
+  } catch (e) {
+    return 'offline';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Emails the results by itself. Gives back true if they went (or if automatic email is off).
 let sending = null;
 async function autoSend() {
   $('send').textContent = 'Send results';
   if (!EMAIL_KEY || TRIAL) return true;
   $('status').textContent = 'Emailing results…';
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
-  let ok = false;
-  try {
-    const reply = await fetch('https://api.web3forms.com/submit', {
-      method: 'POST', keepalive: true, signal: stop.signal,
-      headers: {'Content-Type': 'application/json', Accept: 'application/json'},
-      body: JSON.stringify({access_key: EMAIL_KEY, subject, message: report}),
-    });
-    ok = reply.ok && (await reply.json()).success === true;
-  } catch (e) { /* no internet, or no answer in time */ }
-  clearTimeout(timer);
+  const ok = await email(EMAIL_KEY, subject, report) === 'sent';
   $('status').textContent = ok ? 'Results emailed ✓' : "The results didn't email. Tap Send results to send them yourself.";
   if (ok) $('send').textContent = 'Share a copy';
   return ok;
@@ -463,7 +512,53 @@ $('copy').onclick = async () => {
 $('again').onclick = () => leave(false);
 $('done').onclick = () => leave(true);            // ready for the next child
 
-$('notice').hidden = !EMAIL_KEY || TRIAL;
+// parent setup
+let link = '';
+$('host').textContent = location.hostname || 'the address of this page';
+$('parents').hidden = TRIAL;
+$('parents').onclick = () => show('family');
+$('back').onclick = () => show('setup');
+$('key').onkeydown = e => { if (e.key === 'Enter') { $('key').blur(); $('check').click(); } };
+$('key').oninput = () => { $('step3').hidden = true; $('keysays').textContent = ''; };
+$('check').onclick = async () => {
+  const key = findKey($('key').value);
+  $('step3').hidden = true;
+  if (!key) {
+    $('keysays').textContent = "That doesn't look like a whole key. It has 36 letters, numbers and dashes. Please copy it again.";
+    return;
+  }
+  $('check').disabled = $('key').disabled = true;
+  $('keysays').textContent = 'Checking…';
+  const got = await email(key, 'Math Flash Cards: test email', 'This is a test. Your child\'s flash card results will come to this address.');
+  $('check').disabled = $('key').disabled = false;
+  if (got !== 'sent') {
+    $('keysays').textContent = got === 'refused' ? "Web3Forms didn't accept that key. Please copy it again." : "Couldn't reach Web3Forms. Check your internet and try again.";
+    return;
+  }
+  link = location.href.split(/[?#]/)[0] + '?family=' + key;
+  $('link').textContent = link;
+  $('linksays').textContent = '';
+  $('keysays').textContent = 'Test email sent ✓ Look for it in your inbox, and in spam.';
+  $('step3').hidden = false;
+};
+$('openlink').onclick = () => { location.href = link; };
+$('sharelink').onclick = async () => {
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) {
+    try { await navigator.share({title: 'Math Flash Cards', url: link}); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+    $('linksays').textContent = 'Link copied. Paste it into a message.';
+  } catch (e) {
+    getSelection().selectAllChildren($('link'));
+    $('linksays').textContent = 'The link is selected. Copy it, then paste it into a message.';
+  }
+};
+
+// under the name box
+$('notice').hidden = TRIAL || familyText === null;
+if (!EMAIL_KEY) $('notice').textContent = "This family link is incomplete, so results won't be emailed. Please open the whole link again.";
 refresh();
 </script>
 </body>
