@@ -469,21 +469,30 @@ function showResults() {
 }
 
 // Sends one email. Gives back 'sent', 'confirm' (the parent must first confirm the address by email),
-// 'refused' (the service said no) or 'offline' (no answer).
+// 'refused' (the service said no), 'offline' (this device has no internet) or 'unsure' (it was sent
+// off, but no answer came back that the page could read, so it may or may not have arrived).
 async function email(to, subject, text, fields) {
+  if (navigator.onLine === false) return 'offline';
   const direct = to.includes('@');                // an email address goes through FormSubmit, an old key through Web3Forms
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 30000);
   try {
-    const reply = await fetch(direct ? 'https://formsubmit.co/ajax/' + encodeURIComponent(to).replace('%40', '@') : 'https://api.web3forms.com/submit', {
-      method: 'POST', keepalive: true, signal: stop.signal,
-      headers: {'Content-Type': 'application/json', Accept: 'application/json'},
-      body: JSON.stringify(direct ? {_subject: subject, _template: 'table', ...fields} : {access_key: to, subject, message: text}),
-    });
-    const said = await reply.json().catch(() => ({}));
+    // For FormSubmit this is the same kind of request as an ordinary web form. The browser sends
+    // those straight away, without first asking the service for permission.
+    const reply = await (direct
+      ? fetch('https://formsubmit.co/ajax/' + encodeURIComponent(to).replace('%40', '@'), {
+        method: 'POST', signal: stop.signal, headers: {Accept: 'application/json'},
+        body: new URLSearchParams({_subject: subject, _template: 'table', ...fields}),
+      })
+      : fetch('https://api.web3forms.com/submit', {
+        method: 'POST', signal: stop.signal, headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+        body: JSON.stringify({access_key: to, subject, message: text}),
+      }));
+    const said = await reply.json().catch(() => null);
+    if (reply.ok && !said) return 'unsure';
     if (reply.ok && String(said.success) === 'true') return 'sent';
-    return direct && /activ/i.test(said.message) ? 'confirm' : 'refused';
+    return direct && /activ/i.test(said?.message) ? 'confirm' : 'refused';
   } catch (e) {
-    return 'offline';
+    return 'unsure';
   } finally {
     clearTimeout(timer);
   }
@@ -506,9 +515,10 @@ async function autoSend() {
   if (!saved.key || TRIAL) return true;
   $('status').textContent = 'Emailing results…';
   const got = await email(saved.key, subject, report, reportFields());
-  const ok = got === 'sent' || got === 'confirm';
+  const ok = got === 'sent' || got === 'confirm' || got === 'unsure';
   $('status').textContent = got === 'sent' ? 'Results emailed ✓'
     : got === 'confirm' ? 'Parents: check your email and confirm your address to get these results.'
+    : got === 'unsure' ? "Results sent, but we couldn't check that they arrived. Parents: if no email comes, tap Send results."
     : "The results didn't email. Tap Send results to send them yourself.";
   if (got === 'sent') $('send').textContent = 'Share a copy';
   return ok;
@@ -570,18 +580,19 @@ $('save').onclick = async () => {
   const to = findEmail($('email').value);
   if (!to) { $('emailsays').textContent = 'Please type one full email address, like you@example.com.'; return; }
   $('save').disabled = $('email').disabled = true;
-  $('emailsays').textContent = 'Checking…';
+  $('emailsays').textContent = 'Saving… This can take up to half a minute.';
   const test = "This is a test. Your child's flash card results will come to this address.";
   const got = await email(to, 'Math Flash Cards: test email', test, {Message: test});
   $('save').disabled = $('email').disabled = false;
-  if (got === 'sent' || got === 'confirm') {
+  if (got === 'sent' || got === 'confirm' || got === 'unsure') {
     saveKey(to);
     showKey();
     $('emailsays').textContent = got === 'sent' ? 'Saved ✓ We sent you a test email.'
-      : 'Saved ✓ One more step: open the email from FormSubmit and confirm your address.';
+      : got === 'confirm' ? 'Saved ✓ One more step: open the email from FormSubmit and confirm your address.'
+      : 'Saved ✓ Now check your email. If there is a message from FormSubmit, open it and confirm your address. If nothing comes in a few minutes, tap Save again.';
   } else {
     $('emailsays').textContent = got === 'refused' ? "The email service didn't accept that address. Please check it and try again."
-      : "Couldn't reach the email service. Check your internet and try again.";
+      : "This device isn't connected to the internet. Connect it, then tap Save again.";
   }
 };
 
