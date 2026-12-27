@@ -1,3 +1,3 @@
-# mathassist
-Math Flashcards to help gr 2-8
-Math Flash cards uses Web3Forms to send the results to your email.  Web apps cannot directly send an email.  Web3Forms is an API service which is called by the Flash cards app and the it formats and sends the email.  It is a free service up to 150 emails per month, then there is a cost.
+# Mathassist
+The Mathassist app helps students in Addition, Subtraction and Multiplication.  It provides a feedback mechanism to those tutoring to be able to assess math capabilities being talk.  It provides a mechanism to adjust the math "sets" to limit the learning exercise and focus on any particular number.  for example, this week we are studying multiplication of 8's.
+The one time verification of the email address entered is required by Google - the same verification mechanics is used in other applications which you have probably experienced.  However, this app has no info stored for any reason.
